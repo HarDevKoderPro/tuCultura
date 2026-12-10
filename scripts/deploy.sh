@@ -37,8 +37,10 @@ main() {
   log "Commit: ${anterior:0:7} -> ${actual:0:7} ($(git log -1 --format=%s))"
 
   construir_y_verificar() {
-    docker compose config --quiet
-    docker compose up -d --build --remove-orphans
+    # Dentro de un "if" set -e no actua: sin estos "|| return 1" un build roto pasaba como exitoso
+    # (la verificacion de salud respondia el contenedor viejo).
+    docker compose config --quiet || { log "ERROR: compose.yml invalido"; return 1; }
+    docker compose up -d --build --remove-orphans || { log "ERROR: fallo la construccion o el arranque (docker compose up --build)"; return 1; }
     local intento
     for intento in $(seq 1 20); do
       if curl -fsS --max-time 10 "$url_salud" 2>/dev/null | grep -q '"success":true'; then
